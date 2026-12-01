@@ -367,5 +367,5 @@
     const selector=document.getElementById('reportLanguage');if(selector)selector.value=selected;
     window.dispatchEvent(new Event('report-language-change'));
   }
-  window.ReportLanguage={t,apply,get:()=>selected,set(value){if(!supported(value))return;selected=value;try{localStorage.setItem('aegis-report-language',value);}catch{}apply();}};
+  window.ReportLanguage={t,apply,extend(copy){for(const locale of Object.keys(copy))if(supported(locale))Object.assign(dictionaries[locale],copy[locale]);apply();},get:()=>selected,set(value){if(!supported(value))return;selected=value;try{localStorage.setItem('aegis-report-language',value);}catch{}apply();}};
 })();

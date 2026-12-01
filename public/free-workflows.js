@@ -7,6 +7,8 @@
   const byId = id => document.getElementById(id);
   const e = value => escapeHtml(String(value ?? ''));
   function t(key, params = {}) {
+    const scores={seoScore:'scoreSeo',geoScore:'scoreGeo',aeoScore:'scoreAeo',eeatScore:'scoreEeat',trustScore:'scoreTrust',authorityScore:'scoreAuthority',citationScore:'scoreProfile',overallAIVisibilityScore:'scoreName',score:'scoreName'};
+    if (scores[key] && window.AegisReview) return window.ReportLanguage.t(scores[key]);
     const locale = window.ReportLanguage?.get() || 'en';
     const copy = window.FreeWorkflowCopy[locale] || window.FreeWorkflowCopy.en;
     const value = Object.hasOwn(copy, key) ? copy[key] : Object.hasOwn(window.FreeWorkflowCopy.en, key)
@@ -269,7 +271,7 @@
       ${!data.comparable ? `<p role="status">${e(t('methodMismatch'))}</p>` : ''}
       <div class="table-scroll-wrap"><table><thead><tr><th>${e(t('score'))}</th><th>${e(t('before'))}</th><th>${e(t('after'))}</th><th>${e(t('delta'))}</th></tr></thead><tbody>${data.scores.map(score => `<tr><td>${e(t(score.key))}</td><td>${e(number(score.before))}</td><td>${e(number(score.after))}</td><td>${e(number(score.delta, false, true))}</td></tr>`).join('')}</tbody></table></div>
       <h3>${e(t('observations'))}</h3>${data.observations.length ? `<div class="table-scroll-wrap"><table><thead><tr><th>${e(t('observations'))}</th><th>${e(t('before'))}</th><th>${e(t('after'))}</th></tr></thead><tbody>${data.observations.map(item => `<tr><td>${e(t(item.field))}</td><td dir="auto">${e(observation(item.before))}</td><td dir="auto">${e(observation(item.after))}</td></tr>`).join('')}</tbody></table></div>` : `<p>${e(t('noChanges'))}</p>`}
-      ${data.findingsAvailable ? findings('resolved', data.resolved) + findings('added', data.added) : ''}</section>`;
+      ${window.AegisReview?.comparisonHTML(data) || ''}</section>`;
   }
   async function downloadExport(cursor) {
     if (state.busy) return;

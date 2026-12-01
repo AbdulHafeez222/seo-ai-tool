@@ -21,7 +21,7 @@ test('frontend renders real payload shapes, comparison and optimizer controls wi
   window.fetch=async (path,options)=>{
     requests.push({path:String(path),options});
     let data={success:true}; let status=200;
-    if (String(path).endsWith('/auth/me')) {status=401;data={success:false};}
+    if (String(path).endsWith('/auth/me')) {data={success:true,email:'fixture@example.com',plan:'free'};}
     else if(String(path).includes('/scan?')) data=scan;
     else if(String(path).includes('/trend?')) data={points:[]};
     else if(String(path).includes('/content-optimizer?')) data={success:true,contentOptimizer:optimizer};
@@ -82,7 +82,7 @@ test('scan response failures recover without another quota-charging request and 
   let mode = 'html';
   window.fetch = async url => {
     requests.push(String(url));
-    if (String(url).endsWith('/auth/me')) return response('{}',401);
+    if (String(url).endsWith('/auth/me')) return response('{"success":true,"email":"fixture@example.com","plan":"free"}');
     if (String(url).includes('/scan-result?')) return mode === 'missing' ? response('{"message":"Result expired"}',404) : response('{"success":true,"recovered":true,"seoScore":55}');
     if (mode === 'network') throw new TypeError('Connection reset');
     return response(mode === 'empty' ? '' : '<html><body>Proxy page <script>secret</script></body></html>');

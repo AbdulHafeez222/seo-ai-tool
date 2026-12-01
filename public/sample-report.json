@@ -1,0 +1,38 @@
+{
+  "success": true,
+  "resolvedUrl": "https://example.com/services",
+  "analysisVersion": "2026-12-01-issue-checks-v4",
+  "overallAIVisibilityScore": 62,
+  "seoScore": 65,
+  "aeoScore": 55,
+  "eeatScore": 66,
+  "geoScore": null,
+  "authorityScore": null,
+  "trustScore": null,
+  "citationScore": null,
+  "topFixes": [
+    {
+      "id": "sample-title",
+      "code": "missingTitle",
+      "url": "https://example.com/services",
+      "params": {
+        "topic": "Website design services"
+      },
+      "evidence": "Illustrative HTML has no <title> element.",
+      "whatToChange": "Add a title based on the observed H1.",
+      "draft": "Website design services",
+      "verificationKey": "verify_missingTitle"
+    },
+    {
+      "id": "sample-image",
+      "code": "imageAlt",
+      "url": "https://example.com/services",
+      "params": {
+        "src": "https://example.com/team.jpg"
+      },
+      "evidence": "Illustrative image /team.jpg has no alt attribute.",
+      "whatToChange": "Inspect the image and provide appropriate alternative text.",
+      "verificationKey": "verify_imageAlt"
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /welcome
+Disallow: /reports
+Disallow: /projects
+Disallow: /auth/
+Disallow: /account/
+Disallow: /scan
+Disallow: /integrations/
+Sitemap: https://seo-ai-tool-production-ab4f.up.railway.app/sitemap.xml

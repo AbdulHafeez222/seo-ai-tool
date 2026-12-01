@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, writeFile, copyFile } from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import dns from 'node:dns/promises';
@@ -57,11 +57,79 @@ try {
   const requests = [];
   page.on('request', request => { if (request.url().startsWith(base)) requests.push(new URL(request.url()).pathname); });
   await page.goto(base);
-  await page.evaluate(() => openAuthModal('login'));
+  await page.waitForFunction(() => window.authReady);
+  await page.evaluate(() => window.authReady);
+  assert.match(await page.locator('#scanBtn').textContent(), /Log in to scan/);
+  await page.locator('#url').fill('https://example.com/retained');
+  await page.locator('#competitorUrl').fill('https://competitor.example/retained');
+  await page.locator('#keyword').fill('retained keyword');
+  const initialScans=requests.filter(x=>x==='/scan').length;
+  for(const [locale,width] of [['en',1440],['ar',390]]){
+    await page.setViewportSize({width,height:1000});
+    await page.selectOption('#reportLanguage',locale);
+    await page.locator('#scanBtn').click();
+    await page.locator('#authModalOverlay.open').waitFor();
+    assert.equal(await page.locator('#url').inputValue(),'https://example.com/retained');
+    await page.screenshot({path:path.join(output,`signed-out-${width}.png`)});
+    await page.evaluate(()=>closeAuthModal());
+  }
+  await page.selectOption('#reportLanguage','en');
+  await page.setViewportSize({width:1440,height:1000});
+  await page.locator('#scanBtn').click();
+  await page.locator('#authModalOverlay.open').waitFor();
+  assert.equal(requests.filter(x=>x==='/scan').length,initialScans);
+  assert.equal((await api.User.findById(account._id)).scansToday,0);
+  // Public pages use a separate context without cookies and never call private APIs.
+  const publicContext=await browser.newContext();
+  const publicPage=await publicContext.newPage();
+  const publicRequests=[];
+  publicPage.on('request',request=>{if(request.url().startsWith(base))publicRequests.push(new URL(request.url()).pathname);});
+  const landing=await publicPage.goto(base+'/welcome');
+  assert.equal(landing.status(),200);
+  assert.equal(landing.headers()['x-robots-tag'],undefined);
+  assert.equal(await publicPage.locator('meta[name="robots"]').getAttribute('content'),'index,follow');
+  assert.equal(await publicPage.locator('link[rel="canonical"]').getAttribute('href'),'https://seo-ai-tool-production-ab4f.up.railway.app/welcome');
+  assert.match(await (await publicContext.request.get(base+'/robots.txt')).text(),/Allow: \/welcome/);
+  assert.equal((await publicContext.request.get(base+'/reports')).status(),401);
+  assert.equal((await publicContext.request.get(base+'/projects')).status(),401);
+  assert.match((await publicContext.request.get(base+'/')).headers()['x-robots-tag'],/noindex/);
+  for(const width of [1440,390]){
+    await publicPage.setViewportSize({width,height:1000});
+    await publicPage.selectOption('#reportLanguage',width===390?'ar':'en');
+    assert.ok(await publicPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+    assert.doesNotMatch(await publicPage.locator('body').textContent(),/reportLanguage|verify_missingTitle/);
+    await publicPage.screenshot({path:path.join(output,`landing-${width}.png`),fullPage:true});
+  }
+  await publicPage.goto(base+'/sample-report.html');
+  await publicPage.locator('#topFixesCard li').first().waitFor();
+  assert.equal(await publicPage.locator('#topFixesCard li').count(),2);
+  await mkdir('public/images',{recursive:true});
+  for(const [locale,width,name] of [['en',1440,'desktop'],['ar',390,'mobile']]){
+    await publicPage.setViewportSize({width,height:1000});
+    await publicPage.selectOption('#sampleLanguage',locale);
+    assert.equal(await publicPage.locator('html').getAttribute('dir'),locale==='en'?'ltr':'rtl');
+    assert.ok(await publicPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+    assert.doesNotMatch(await publicPage.locator('body').textContent(),/reportLanguage|verify_missingTitle/);
+    const screenshot=path.join(output,`sample-${name}.png`);
+    await publicPage.screenshot({path:screenshot});
+    if(process.env.UPDATE_PUBLIC_SCREENSHOTS==='1')await copyFile(screenshot,`public/images/sample-${name}.png`);
+    await publicPage.emulateMedia({media:'print'});
+    assert.equal(await publicPage.locator('#topFixesCard').isVisible(),true);
+    await publicPage.pdf({path:path.join(output,`sample-${name}.pdf`),printBackground:true});
+    await publicPage.emulateMedia({media:'screen'});
+  }
+  assert.ok(!publicRequests.some(x=>/^\/(auth|scan|reports|projects|integrations)(?:\/|$)/.test(x)));
+  await publicContext.close();
   await page.locator('#authEmail').fill(email);
   await page.locator('#authPassword').fill(password);
   await page.locator('#authSubmitBtn').click();
   await page.waitForFunction(() => document.getElementById('userMenuWrap').style.display !== 'none');
+  assert.equal(await page.locator('#url').inputValue(),'https://example.com/retained');
+  assert.equal(await page.locator('#competitorUrl').inputValue(),'https://competitor.example/retained');
+  assert.equal(await page.locator('#keyword').inputValue(),'retained keyword');
+  assert.match(await page.locator('#scanBtn').textContent(),/Confirm/);
+  assert.equal(requests.filter(x=>x==='/scan').length,initialScans,'Login must not start a scan');
+  await page.locator('#competitorUrl').fill('');
   for (const locale of Object.keys(copy)) {
     await page.selectOption('#reportLanguage', locale);
     await page.locator('#url').fill(`https://example.com/${locale}`);
@@ -72,6 +140,8 @@ try {
     assert.equal(response.status(), 200, JSON.stringify(result));
     assert.equal(result.success, true, JSON.stringify(result));
     assert.equal(result.persistence.fullReport, true);
+    assert.ok(result.topFixes.length>0 && result.topFixes.length<=3);
+    await page.locator('#topFixesCard').waitFor({state:'visible'});
     await page.locator('#contentIntelligenceCard').waitFor({ state: 'visible' });
     await page.waitForTimeout(1200);
     assert.equal(await page.locator('html').getAttribute('dir'), locale === 'en' ? 'ltr' : 'rtl');
@@ -96,6 +166,10 @@ try {
         await page.screenshot({ path: path.join(output, `${locale}-navigation.png`) });
       }
       checks.push({ locale, viewport: name, width, overflow: false });
+      await page.emulateMedia({media:'print'});
+      assert.equal(await page.locator('#topFixesCard').isVisible(),true);
+      await page.pdf({path:path.join(output,`${locale}-${name}-report.pdf`),preferCSSPageSize:true});
+      await page.emulateMedia({media:'screen'});
     }
     await page.emulateMedia({ media: 'print' });
     const printCalls = await page.evaluate(async () => {
@@ -119,10 +193,15 @@ try {
   assert.equal((await api.User.findById(account._id)).scansToday, 4);
   assert.equal(await api.Report.countDocuments({ userId: account._id }), 4);
   const project = await api.Project.create({ userId: account._id, name: 'Search performance fixture', urls: ['https://example.com/'] });
-  const fixture = { success: true, resolvedUrl: 'https://example.com/guide', analysisVersion: 'browser-workflow-v1', seoScore: 0,
-    title: 'Before title', contentEvidence: { findings: [{ code: 'missingH1', params: { topic: 'Guide' }, evidence: { observed: 'No H1' } }] } };
-  const beforeReport = await api.saveReportToDatabase(fixture, {}, { userId: account._id, projectId: project._id });
-  const afterReport = await api.saveReportToDatabase({ ...fixture, title: 'After title', seoScore: 30, contentEvidence: { findings: [] } }, {}, { userId: account._id, projectId: project._id });
+  const coverage=(passed,available=true)=>({method:'browser-v1',available,complete:true,elements:{page:passed}});
+  const finding=code=>({code,elementId:'page',params:{topic:'Guide'},evidence:{url:'https://example.com/guide',observed:'Fixture observation for '+code}});
+  const fixture = {success:true,resolvedUrl:'https://example.com/guide',analysisVersion:'browser-workflow-v1',seoScore:0,title:'Before title',
+    contentEvidence:{checks:{missingH1:coverage(false),missingLanguage:coverage(false),missingDescription:coverage(true),imageAlt:coverage(false)},
+      findings:['missingH1','missingLanguage','imageAlt'].map(finding)}};
+  const beforeReport=await api.saveReportToDatabase(fixture,{}, {userId:account._id,projectId:project._id});
+  const afterReport=await api.saveReportToDatabase({...fixture,title:'After title',seoScore:30,contentEvidence:{
+    checks:{missingH1:coverage(true),missingLanguage:coverage(false),missingDescription:coverage(false),imageAlt:coverage(null,false)},
+    findings:['missingLanguage','missingDescription'].map(finding)}}, {}, {userId:account._id,projectId:project._id});
   await page.evaluate(() => openGrowthModal());
   assert.equal(await page.locator('#growthProject').inputValue(), String(project._id));
   const csv = clicks => 'Top queries,Clicks,Impressions,Position\n"<img src=x onerror=window.INJECTED=1>",' + clicks + ',1000,9\n' + Array.from({ length: 5 }, (_, i) => `peer${i},100,1000,9`).join('\n');
@@ -161,6 +240,7 @@ try {
   const compared = page.waitForResponse(response => response.url().includes('/reports/compare?'));
   await page.locator('#growthCompare').click(); assert.equal((await compared).status(), 200);
   await page.waitForFunction(() => document.getElementById('growthComparisonResults').textContent.includes('Before title'));
+  for(const status of ['fixed','stillPresent','newIssue','unavailable'])assert.ok((await page.locator('#growthComparisonResults .issue-comparison').textContent()).includes(await page.evaluate(key=>ReportLanguage.t(key)+' (1)',status)));
   await page.screenshot({ path: path.join(output, 'comparison-mobile.png') });
   await page.locator('#growthTab-export').click();
   await page.selectOption('#growthExportType', 'reports');
@@ -236,9 +316,20 @@ try {
   assert.equal((await api.User.findById(account._id).select('+gscGrant')).gscGrant, undefined);
   assert.ok((await api.Project.findById(project._id).select('+performanceCurrent')).performanceCurrent.includes('google-search-console-api'));
   assert.deepEqual(errors, []);
+  await page.locator('#growthClose').click();
+  await page.locator('#url').fill('https://example.com/expired');
+  await page.locator('#keyword').fill('keep on expiry');
+  const quotaBeforeExpiry=(await api.User.findById(account._id)).scansToday;
+  await context.clearCookies();
+  await page.locator('#scanBtn').click();
+  await page.locator('#authModalOverlay.open').waitFor();
+  assert.equal(await page.locator('#url').inputValue(),'https://example.com/expired');
+  assert.equal(await page.locator('#keyword').inputValue(),'keep on expiry');
+  assert.equal((await api.User.findById(account._id)).scansToday,quotaBeforeExpiry);
+  assert.doesNotMatch(await page.locator('#result').textContent(),/Analysis Failure|Recover Result|quota/i);
   await page.evaluate(() => logoutUser(false));
   assert.equal(await page.locator('#growthModalOverlay').count(), 0);
-  const summary = { passed: true, checks, pdfLocales: Object.keys(copy), scans: 5, freshRescanVerified: true, rescanProjectPreserved: true, consoleErrors: errors,
+  const summary = { passed: true, signedOutGate:true, loginRetainsForm:true, explicitPostLoginConfirmation:true, expiredSessionRetainsForm:true, publicSampleNoPrivateRequests:true, landingIndexEligible:true, stableComparisonUI:true, checks, pdfLocales: Object.keys(copy), scans: 5, freshRescanVerified: true, rescanProjectPreserved: true, consoleErrors: errors,
     workflowChecks, googleChecks, googleOAuthRoundTrip: true, googlePull: true, googleDisconnected: true,
     imports: 2, comparedReports: true, exportedBatches: 2, workflowQuotaCharged: 0,
     boundary: 'Real Chromium, HTTP APIs and isolated MongoDB. Website/PSI and Google authorization/API responses are controlled fixtures; no live provider verification is implied.' };

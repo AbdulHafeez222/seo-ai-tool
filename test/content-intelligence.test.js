@@ -80,6 +80,7 @@ test('translated evidence report is safe, persists language, and changing langua
   window.fetch=async()=>{requests++;return {ok:false,status:401,json:async()=>({})};};
   window.HTMLCanvasElement.prototype.getContext=()=>({});
   window.eval(readFileSync(new URL('../public/languages.js',import.meta.url),'utf8'));
+  window.eval(readFileSync(new URL('../public/review-language.js',import.meta.url),'utf8'));
   window.eval([...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)].map(x=>x[1]).join('\n')+'\nwindow.setScanForTest=value=>{lastScanData=value;};\n'+readFileSync(new URL('../public/features.js',import.meta.url),'utf8'));
   await new Promise(r=>setTimeout(r,0));
   const page=extract('<html lang="ur"><body><main><h1>باغبانی</h1><h2>کیا ضروری ہے؟</h2></main></body></html>');
@@ -121,7 +122,7 @@ test('translated evidence report is safe, persists language, and changing langua
       assert.equal(window.document.querySelector('#pageEvidenceResults img'),null);
       const values=[...window.document.querySelectorAll('#contentOptimizerResults .metric-value')].map(el=>el.textContent);
       assert.deepEqual(values,['55',t('unavailable'),'0']);
-      assert.equal(window.document.querySelector('#contentOptimizerResults .metric-label').textContent,t('overallContentScore'));
+      assert.equal(window.document.querySelector('#contentOptimizerResults .metric-label').textContent,t('scoreName')+' — '+t('overallContentScore'));
       assert.equal(requests,baseline);
     }
     window.setReportLanguage('ur');
@@ -152,6 +153,7 @@ test('inherited property names in a saved locale fall back to English',()=>{
     try {
       dom.window.localStorage.setItem('aegis-report-language',saved);
       dom.window.eval(readFileSync(new URL('../public/languages.js',import.meta.url),'utf8'));
+      dom.window.eval(readFileSync(new URL('../public/review-language.js',import.meta.url),'utf8'));
       assert.equal(dom.window.ReportLanguage.get(),'en');
       dom.window.ReportLanguage.apply();
       assert.equal(dom.window.document.documentElement.lang,'en');

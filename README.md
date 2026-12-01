@@ -2,7 +2,7 @@
 
 Existing Express/Mongoose/vanilla-JavaScript application, hardened on a development branch for beta review. **Not cleared for production launch**: see [release readiness](docs/RELEASE_READINESS.md), [baseline audit](docs/AUDIT.md), and [migration plan](docs/MIGRATIONS.md).
 
-Latest live release: [Google connection and encrypted restore rehearsal](docs/GOOGLE_AND_BACKUPS_2026-11-11.md), application commit `2b78d58`. CI and live account/browser acceptance passed. Google access stays disabled pending secure owner OAuth setup; the backup rehearsal uses isolated synthetic databases, not production data. The earlier [free workflows](docs/FREE_WORKFLOWS_2026-11-11.md) and [public beta deployment](docs/PUBLIC_BETA_2026-11-11.md) remain included; beta limitations still apply.
+Aegis review candidate: [implementation and verification](docs/AEGIS_REVIEW_2026-12-01.md). Draft PR #5 and Railway production were verified read-only at `3c6d9e6`; this candidate branches from that head and is not deployed. Approval is required before merge or deployment. Historical beta milestones remain in [free workflows](docs/FREE_WORKFLOWS_2026-11-11.md), [Google and backup verification](docs/GOOGLE_AND_BACKUPS_2026-11-11.md), and [public beta deployment](docs/PUBLIC_BETA_2026-11-11.md).
 
 ## Local development
 

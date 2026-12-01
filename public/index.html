@@ -7,6 +7,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#0b0f19">
   <meta name="robots" content="noindex, nofollow">
+  <link rel="stylesheet" href="/review.css">
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1" defer></script>
 
 <style>
@@ -1266,6 +1267,8 @@ html[dir="rtl"] input[autocomplete="url"],html[dir="rtl"] input[type="email"],ht
       <p class="helper-text">Enter a target domain to run a full SEO, AEO, and AI-visibility audit. Add a competitor domain to unlock comparison, gap analysis, and keyword-theft tooling.</p>
     </div>
 
+    <p id="scanAuthNotice" role="status" hidden></p>
+    <a class="sample-report-link" href="/sample-report.html" target="_blank" rel="noopener" data-i18n="viewSample">View sample report</a>
     <form id="scanForm" onsubmit="return false;" novalidate>
       <div class="input-grid-saas">
         <div class="input-group">
@@ -1315,7 +1318,7 @@ html[dir="rtl"] input[autocomplete="url"],html[dir="rtl"] input[type="email"],ht
       <div class="btn-grid" role="group" aria-label="Analysis actions">
         <button type="button" id="scanBtn" onclick="scan()" aria-describedby="scanBtnTip">
           <span class="btn-spinner" aria-hidden="true"></span>
-          <span aria-hidden="true">🔍</span><span class="btn-label-text" data-i18n="run">Scan Website</span>
+          <span aria-hidden="true">🔍</span><span class="btn-label-text" data-i18n="loginToScan">Log in to scan</span>
         </button>
         <button type="button" id="compareBtn" onclick="compareCompetitor()">
           <span class="btn-spinner" aria-hidden="true"></span>
@@ -1367,6 +1370,8 @@ html[dir="rtl"] input[autocomplete="url"],html[dir="rtl"] input[type="email"],ht
     </div>
   </section>
 
+  <section id="topFixesCard" class="card" hidden></section>
+  <section id="scoreGuideCard" class="card" hidden></section>
   <section id="crawlDiagnosticsCard" class="card" style="display:none;" aria-labelledby="crawlDiagnosticsHeading">
     <h3 id="crawlDiagnosticsHeading"><span class="card-title-group"><span aria-hidden="true">📡</span> Crawl Engine Diagnostics</span></h3>
     <div id="crawlDiagnosticsContent"></div>
@@ -1380,31 +1385,31 @@ html[dir="rtl"] input[autocomplete="url"],html[dir="rtl"] input[type="email"],ht
   <section class="chartContainer" id="gaugeChartsContainer" style="display:none;" aria-label="Core score gauges">
     <div class="chartBox">
       <div class="chartWrapper">
-        <canvas id="seoChart" role="img" aria-label="SEO score gauge"></canvas>
+        <canvas id="seoChart" role="img" data-i18n-aria="scoreSeo" aria-label="AI readiness score — SEO"></canvas>
         <div class="centerScore" id="seoScore">Data unavailable</div>
       </div>
-      <div style="font-weight:700; margin-top:10px;">SEO SCORE</div>
+      <div style="font-weight:700; margin-top:10px;" data-i18n="scoreSeo">AI readiness score · SEO</div>
     </div>
     <div class="chartBox">
       <div class="chartWrapper">
-        <canvas id="aeoChart" role="img" aria-label="AEO score gauge"></canvas>
+        <canvas id="aeoChart" role="img" data-i18n-aria="scoreAeo" aria-label="AI readiness score — answer structure"></canvas>
         <div class="centerScore" id="aeoScore">Data unavailable</div>
       </div>
-      <div style="font-weight:700; margin-top:10px;">AEO SCORE</div>
+      <div style="font-weight:700; margin-top:10px;" data-i18n="scoreAeo">AI readiness score · answers</div>
     </div>
     <div class="chartBox">
       <div class="chartWrapper">
-        <canvas id="eeatChart" role="img" aria-label="E-E-A-T score gauge"></canvas>
+        <canvas id="eeatChart" role="img" data-i18n-aria="scoreEeat" aria-label="AI readiness score — trust declarations"></canvas>
         <div class="centerScore" id="eeatScore">Data unavailable</div>
       </div>
-      <div style="font-weight:700; margin-top:10px;">E-E-A-T SCORE</div>
+      <div style="font-weight:700; margin-top:10px;" data-i18n="scoreEeat">AI readiness score · trust</div>
     </div>
     <div class="chartBox">
       <div class="chartWrapper">
-        <canvas id="citationChart" role="img" aria-label="AI citation score gauge"></canvas>
+        <canvas id="citationChart" role="img" data-i18n-aria="scoreProfile" aria-label="AI readiness score — engine profile"></canvas>
         <div class="centerScore" id="citationScore">Data unavailable</div>
       </div>
-      <div style="font-weight:700; margin-top:10px;">AI READINESS (HEURISTIC)</div>
+      <div style="font-weight:700; margin-top:10px;" data-i18n="scoreProfile">AI readiness score · citation readiness</div>
     </div>
   </section>
 
@@ -1503,7 +1508,7 @@ html[dir="rtl"] input[autocomplete="url"],html[dir="rtl"] input[type="email"],ht
 
   <div class="grid-2-saas">
     <section id="topicalAuthorityCard" class="card" style="display:none; margin-top:0;" aria-labelledby="topicalAuthorityHeading">
-      <h3 id="topicalAuthorityHeading"><span class="card-title-group"><span aria-hidden="true">📚</span> Topical Authority Score</span></h3>
+      <h3 id="topicalAuthorityHeading"><span class="card-title-group"><span aria-hidden="true">📚</span> <span data-i18n="scoreAuthority">AI readiness score — topic/link signals</span></span></h3>
       <div id="topicalAuthorityContent"></div>
     </section>
 
@@ -1599,6 +1604,8 @@ html[dir="rtl"] input[autocomplete="url"],html[dir="rtl"] input[type="email"],ht
 </footer>
 
 <script src="/languages.js"></script>
+<script src="/review-language.js"></script>
+<script src="/review-ui.js"></script>
 <script>
 // =========================================================================
 // GLOBAL CONFIG & STATE
@@ -1640,6 +1647,9 @@ function toggleTheme() {
 const AUTH_TOKEN_KEY = "aegis_auth_token";
 let currentUser = null; // { email, plan, apiKey, scansToday, createdAt } once loaded via /auth/me
 let authLogoutTimer = null;
+let pendingScanConfirmation = false;
+let pendingScanContext = null;
+let pendingScanExpired = false;
 let authMode = "login"; // "login" | "register"
 
 // Browser sessions use an HttpOnly SameSite cookie. Legacy bearer storage is removed.
@@ -1715,7 +1725,22 @@ async function initAuthState() {
   }
 }
 
+function updateScanAuthUI() {
+  const label = document.querySelector("#scanBtn .btn-label-text");
+  if (label) { label.dataset.i18n = currentUser ? (pendingScanConfirmation ? "confirmScan" : "run") : "loginToScan"; label.textContent = uiLabel(label.dataset.i18n, currentUser ? "Confirm and start scan" : "Log in to scan"); }
+  const notice = document.getElementById("scanAuthNotice");
+  if (notice && pendingScanConfirmation) { notice.hidden = false; notice.dataset.i18n = currentUser ? "confirmScanNotice" : pendingScanExpired ? "sessionScanNotice" : "loginScanNotice"; notice.textContent = uiLabel(notice.dataset.i18n, "Sign in, review your retained fields, then confirm the scan."); }
+}
+function promptScanLogin(context = null, expired = false) {
+  pendingScanExpired = expired;
+  pendingScanConfirmation = true;
+  if (context) pendingScanContext = context;
+  currentUser = null;
+  updateNavbarAuthUI();
+  openAuthModal("login");
+}
 function updateNavbarAuthUI() {
+  updateScanAuthUI();
   const ctaGroup = document.getElementById("authCtaGroup");
   const menuWrap = document.getElementById("userMenuWrap");
   if (!ctaGroup || !menuWrap) return;
@@ -2050,13 +2075,13 @@ function renderDashboardStats(data) {
     <div class="grid-3">
       ${statCard("Total Scans", data.totalScans)}
       ${statCard("Today's Scans", data.todaysScans)}
-      ${statCard("Avg SEO Score", avg.seoScore, "%")}
-      ${statCard("Avg GEO Score", avg.geoScore, "%")}
-      ${statCard("Avg AEO Score", avg.aeoScore, "%")}
-      ${statCard("Avg E-E-A-T Score", avg.eeatScore, "%")}
-      ${statCard("Avg Authority Score", avg.authorityScore, "%")}
-      ${statCard("Avg Trust Score", avg.trustScore, "%")}
-      ${statCard("Avg AI Readiness (Heuristic)", avg.citationScore, "%")}
+      ${statCard(uiLabel("scoreSeo","AI readiness score"), avg.seoScore, "/100")}
+      ${statCard(uiLabel("scoreGeo","AI readiness score"), avg.geoScore, "/100")}
+      ${statCard(uiLabel("scoreAeo","AI readiness score"), avg.aeoScore, "/100")}
+      ${statCard(uiLabel("scoreEeat","AI readiness score"), avg.eeatScore, "/100")}
+      ${statCard(uiLabel("scoreAuthority","AI readiness score"), avg.authorityScore, "/100")}
+      ${statCard(uiLabel("scoreTrust","AI readiness score"), avg.trustScore, "/100")}
+      ${statCard(uiLabel("scoreProfile","AI readiness score"), avg.citationScore, "/100")}
     </div>
     ${!hasAnyData ? `<div style="margin-top:16px;">${emptyStateHtml("🔍", "No Scans Yet", "Run your first scan while logged in to start populating your dashboard.")}</div>` : `
     <div style="margin-top:20px; text-align:center;">
@@ -2243,7 +2268,7 @@ function renderReportDetail(r) {
   const scoreRow = (label, val) => `
     <div class="profile-field-row">
       <span class="profile-field-label">${escapeHtml(label)}</span>
-      <span class="profile-field-value">${val != null ? val + '%' : 'Data unavailable'}</span>
+      <span class="profile-field-value">${val != null ? val + '/100' : uiLabel("unavailable","Data unavailable")}</span>
     </div>`;
 
   content.innerHTML = `
@@ -2259,14 +2284,14 @@ function renderReportDetail(r) {
       <span class="profile-field-label">Scanned</span>
       <span class="profile-field-value">${new Date(r.scanDate).toLocaleString()}</span>
     </div>
-    ${scoreRow("Overall AI Visibility", r.overallScore)}
-    ${scoreRow("SEO Score", r.seoScore)}
-    ${scoreRow("GEO Score", r.geoScore)}
-    ${scoreRow("AEO Score", r.aeoScore)}
-    ${scoreRow("E-E-A-T Score", r.eeatScore)}
-    ${scoreRow("Authority Score", r.authorityScore)}
-    ${scoreRow("Trust Score", r.trustScore)}
-    ${scoreRow("AI Readiness Heuristic", r.citationScore)}
+    ${scoreRow(uiLabel("scoreName","AI readiness score"), r.overallScore)}
+    ${scoreRow(uiLabel("scoreSeo", "AI readiness score — SEO"), r.seoScore)}
+    ${scoreRow(uiLabel("scoreGeo","AI readiness score · GEO"), r.geoScore)}
+    ${scoreRow(uiLabel("scoreAeo", "AI readiness score — AEO"), r.aeoScore)}
+    ${scoreRow(uiLabel("scoreEeat","AI readiness score · trust"), r.eeatScore)}
+    ${scoreRow(uiLabel("scoreAuthority", "AI readiness score — Authority"), r.authorityScore)}
+    ${scoreRow(uiLabel("scoreTrust", "AI readiness score — Trust"), r.trustScore)}
+    ${scoreRow(uiLabel("scoreName","AI readiness score"), r.citationScore)}
     ${safeArray(r.schemaSummary?.detectedTypes).length > 0 ? `
     <div style="margin-top:14px;">
       <div class="profile-field-label" style="margin-bottom:8px;">Detected Schemas</div>
@@ -2699,6 +2724,8 @@ function setAllButtonsDisabled(disabled) {
 // API HELPER — normalizes error handling across every endpoint shape
 // =========================================================================
 async function apiFetch(path, allowRecovery = true) {
+  const startsAnalysis = /^\/(?:scan|compare|compare-multi|content-optimizer|content-gap|gap-analysis|roadmap|keyword-theft|content-brief|autopilot|core-web-vitals)\?/.test(path);
+  if (startsAnalysis) { await window.authReady; if (!currentUser) { promptScanLogin(); const error = new Error(uiLabel("loginScanNotice", "Log in to scan.")); error.status = 401; throw error; } }
   let res, json;
   const token = getStoredToken();
   const headers = token ? { Authorization: `Bearer ${token}` } : {};
@@ -2710,6 +2737,11 @@ async function apiFetch(path, allowRecovery = true) {
     throw new Error("Connection interrupted. No automatic new scan was started.");
   }
 
+  if (res.status === 401) {
+    currentUser = null; updateNavbarAuthUI();
+    window.dispatchEvent(new Event("account-session-cleared"));
+    const error = new Error(uiLabel("sessionScanNotice", "Your session expired. Log in and confirm the scan.")); error.status = 401; throw error;
+  }
   let body;
   try {
     body = await res.text();
@@ -2835,6 +2867,7 @@ function hideLoading() {
 }
 
 function resetReportState() {
+  window.AegisReview?.clear();
   const cards = [
     "executiveSummaryPanel", "gaugeChartsContainer", "chartsTrendContainer",
     "aiReasoningCard", "realCitationCard", "aiSimulationCard", "seoAuditCard",
@@ -2874,6 +2907,7 @@ async function recoverScanResponse(path) {
   try {
     return await apiFetch(path.replace(/^\/scan\?/, '/scan-result?'), false);
   } catch (cause) {
+    if (cause.status === 401) throw cause;
     const error = new Error(`The scan response could not be received. Check Reports for a saved summary. No automatic new scan was started. ${cause.message}`);
     error.recoverable = true;
     throw error;
@@ -2899,6 +2933,9 @@ async function recoverLastScan() {
 // =========================================================================
 async function scan(forceRefresh = false, projectId = '') {
   if (scanInProgress) return;
+  await window.authReady;
+  if (!currentUser) { promptScanLogin({forceRefresh: forceRefresh === true, projectId}); return; }
+  if (pendingScanContext && pendingScanConfirmation) { forceRefresh = pendingScanContext.forceRefresh; projectId = pendingScanContext.projectId; }
 
   const urlEl = document.getElementById("url");
   const urlErrEl = document.getElementById("urlFieldError");
@@ -2908,6 +2945,8 @@ async function scan(forceRefresh = false, projectId = '') {
   }
 
   const url = urlEl.value.trim();
+  pendingScanConfirmation = false; pendingScanContext = null;
+  const authNotice = document.getElementById("scanAuthNotice"); if (authNotice) authNotice.hidden = true;
   scanInProgress = true;
   clearLoadingTimers();
   resetReportState();
@@ -2915,7 +2954,7 @@ async function scan(forceRefresh = false, projectId = '') {
   showLoading("Fetching Website Content...", "Establishing secure crawl layer to download target components");
 
   loadingTimers.push(setTimeout(() => { if (scanInProgress) { showLoading("Analyzing Content Structure...", "Parsing semantic tags, heading hierarchies and image entities"); setLoadingProgress(45); } }, 3000));
-  loadingTimers.push(setTimeout(() => { if (scanInProgress) { showLoading("Generating AI Visibility Signals...", "Calculating vector weights and entity frequency benchmarks"); setLoadingProgress(80); } }, 6500));
+  loadingTimers.push(setTimeout(() => { if (scanInProgress) { showLoading("Assessing AI readiness...", "Summarizing observed page checks; no rankings or citations are measured"); setLoadingProgress(80); } }, 6500));
 
   try {
     const query = new URLSearchParams({ url });
@@ -2939,6 +2978,7 @@ async function scan(forceRefresh = false, projectId = '') {
 
   } catch (err) {
     clearLoadingTimers();
+    if (err.status === 401) { promptScanLogin({forceRefresh: forceRefresh === true, projectId}, true); return; }
     renderScanErrorState(err);
     showToast(err.message || "Scan failed.", "error");
   } finally {
@@ -2946,6 +2986,7 @@ async function scan(forceRefresh = false, projectId = '') {
     hideLoading();
     setButtonBusy("scanBtn", false);
     scanInProgress = false;
+    updateScanAuthUI();
   }
 }
 
@@ -2965,6 +3006,7 @@ function renderBlockedState(data) {
 }
 
 function renderScanErrorState(err) {
+  if (err.status === 401) { promptScanLogin(null, true); return; }
   const resultEl = document.getElementById("result");
   if (!resultEl) return;
 
@@ -2991,6 +3033,7 @@ function renderAllResults(data) {
   if (!data) return;
 
   try {
+    window.AegisReview?.renderReport(data);
     renderCrawlDiagnostics(data);
     renderExecutiveSummaryAndGauges(data);
     renderTrendAndRadar(data);
@@ -3085,10 +3128,10 @@ function renderExecutiveSummaryAndGauges(data) {
   const hasAnyScore = [seoScore, aeoScore, eeatScore, citationScore].some(s => s != null);
   if (gaugeContainer) gaugeContainer.style.display = hasAnyScore ? "grid" : "none";
 
-  animateValue("seoScore", 0, seoScore, 1000, "%<span>SEO</span>");
-  animateValue("aeoScore", 0, aeoScore, 1000, "%<span>AEO</span>");
-  animateValue("eeatScore", 0, eeatScore, 1000, "%<span>EEAT</span>");
-  animateValue("citationScore", 0, citationScore, 1000, "/100<span>Readiness</span>");
+  animateValue("seoScore", 0, seoScore, 1000, "/100<span>SEO</span>");
+  animateValue("aeoScore", 0, aeoScore, 1000, "/100<span>AEO</span>");
+  animateValue("eeatScore", 0, eeatScore, 1000, "/100<span>EEAT</span>");
+  animateValue("citationScore", 0, citationScore, 1000, "/100<span>"+escapeHtml(uiLabel("scoreName","AI readiness score"))+"</span>");
 
   if (seoChart) seoChart.destroy();
   if (aeoChart) aeoChart.destroy();
@@ -3113,19 +3156,19 @@ function renderExecutiveSummaryAndGauges(data) {
 
   const metricBox = (value, label, score) => `
     <div class="metric-box">
-      <div class="metric-value">${value != null ? value + '%' : 'Data unavailable'}</div>
+      <div class="metric-value">${value != null ? value + '/100' : uiLabel("unavailable","Data unavailable")}</div>
       <div class="metric-label">${escapeHtml(label)}</div>
       <span class="status-indicator-p" style="background:${getProgressColor(score)}">${getStatusLabel(score)}</span>
     </div>`;
 
   dashboardGrid.innerHTML = `
-    ${metricBox(overall, "Overall AI Visibility", overall)}
-    ${metricBox(seoScore, "SEO Score", seoScore)}
-    ${metricBox(aeoScore, "AEO Score", aeoScore)}
-    ${metricBox(eeatScore, "EEAT Score", eeatScore)}
-    ${metricBox(citationScore, "AI Readiness (Heuristic)", citationScore)}
-    ${metricBox(authorityScore, "Authority Score", authorityScore)}
-    ${metricBox(trustScore, "Trust Score", trustScore)}
+    ${metricBox(overall, uiLabel("scoreName","AI readiness score"), overall)}
+    ${metricBox(seoScore, uiLabel("scoreSeo", "AI readiness score — SEO"), seoScore)}
+    ${metricBox(aeoScore, uiLabel("scoreAeo", "AI readiness score — AEO"), aeoScore)}
+    ${metricBox(eeatScore, uiLabel("scoreEeat", "AI readiness score — EEAT"), eeatScore)}
+    ${metricBox(citationScore, uiLabel("scoreProfile","AI readiness score"), citationScore)}
+    ${metricBox(authorityScore, uiLabel("scoreAuthority", "AI readiness score — Authority"), authorityScore)}
+    ${metricBox(trustScore, uiLabel("scoreTrust", "AI readiness score — Trust"), trustScore)}
     ${metricBox(potential, "Potential Visibility", potential)}
   `;
 }
@@ -3153,7 +3196,7 @@ function renderTrendAndRadar(data) {
         labels: ['SEO', 'AEO', 'E-E-A-T', 'Citation', 'Authority', 'Trust'],
         datasets: [{
           label: 'Domain Footprint',
-          data: [seoScore ?? 0, aeoScore ?? 0, eeatScore ?? 0, citationScore ?? 0, authorityScore ?? 0, trustScore ?? 0],
+          data: [seoScore ?? null, aeoScore ?? null, eeatScore ?? null, citationScore ?? null, authorityScore ?? null, trustScore ?? null],
           backgroundColor: 'rgba(59,130,246,0.2)', borderColor: '#3b82f6', pointBackgroundColor: '#2563eb', borderWidth: 2
         }]
       },
@@ -3183,8 +3226,8 @@ async function fetchTrendAndRenderChart(url, fallbackCitation, fallbackSeo) {
   }
 
   const labels = points.length > 0 ? points.map(p => new Date(p.timestamp).toLocaleDateString()) : ['Current'];
-  const visibilitySeries = points.length > 0 ? points.map(p => safeNumber(p.overallAIVisibilityScore, 0)) : [fallbackCitation ?? 0];
-  const seoSeries = points.length > 0 ? points.map(p => safeNumber(p.seoScore, 0)) : [fallbackSeo ?? 0];
+  const visibilitySeries = points.length > 0 ? points.map(p => safeNumber(p.overallAIVisibilityScore)) : [fallbackCitation ?? null];
+  const seoSeries = points.length > 0 ? points.map(p => safeNumber(p.seoScore)) : [fallbackSeo ?? null];
 
   if (trendChart) trendChart.destroy();
   trendChart = new Chart(trendEl.getContext('2d'), {
@@ -3192,7 +3235,7 @@ async function fetchTrendAndRenderChart(url, fallbackCitation, fallbackSeo) {
     data: {
       labels,
       datasets: [
-        { label: 'AI Visibility', data: visibilitySeries, borderColor: '#8b5cf6', backgroundColor: 'rgba(139,92,246,0.1)', fill: true, tension: 0.4 },
+        { label: 'AI readiness score', data: visibilitySeries, borderColor: '#8b5cf6', backgroundColor: 'rgba(139,92,246,0.1)', fill: true, tension: 0.4 },
         { label: 'SEO Trend', data: seoSeries, borderColor: '#3b82f6', fill: false, tension: 0.4 }
       ]
     },
@@ -3621,7 +3664,7 @@ function renderTopicalAuthority(data) {
     </div>`).join('');
 
   document.getElementById("topicalAuthorityContent").innerHTML = `
-    <p><strong>Authority Score:</strong> ${topical.authorityScore != null ? topical.authorityScore + '/100' : 'Data unavailable'}</p>
+    <p><strong>AI readiness score — topic/link signals:</strong> ${topical.authorityScore != null ? topical.authorityScore + '/100' : 'Data unavailable'}</p>
     <p><strong>Status:</strong> <span class="badge badge-info">${escapeHtml(safeText(topical.status))}</span></p>
     <p><strong>Intent Cluster Coverage:</strong> ${topical.coveragePercent != null ? topical.coveragePercent + '%' : 'Data unavailable'}</p>
     <div style="margin-top:15px;"><strong>Dynamic Topical Clusters:</strong>${clustersHtml || '<p style="color:var(--text-muted)">No active topical clusters parsed.</p>'}</div>
@@ -3676,7 +3719,7 @@ function renderTrustSignals(data) {
   trCard.style.display = "block";
 
   document.getElementById("trustSignalsContent").innerHTML = `
-    <p><strong>Platform Trust Score:</strong> ${trust.trustScore != null ? trust.trustScore + '/100' : 'Data unavailable'}</p>
+    <p><strong>AI readiness score — contact/policy signals:</strong> ${trust.trustScore != null ? trust.trustScore + '/100' : 'Data unavailable'}</p>
     <p><strong>Status:</strong> <span class="badge badge-info">${escapeHtml(safeText(trust.status))}</span></p>
     ${safeArray(trust.factors).length > 0 ? `<h4>Observed Signals</h4><ul>${trust.factors.map(f => `<li>${escapeHtml(f)}</li>`).join('')}</ul>` : ''}
     ${safeArray(trust.issues).length > 0 ? `<h4>Outstanding Gaps</h4><ul>${trust.issues.map(i => `<li>${escapeHtml(i)}</li>`).join('')}</ul>` : ''}
@@ -3982,7 +4025,7 @@ async function compareCompetitor() {
         type: 'bar',
         data: {
           labels: [yourLabel, compLabel],
-          datasets: [{ label: "Overall AI Visibility Score", data: [site1Score ?? 0, site2Score ?? 0], backgroundColor: ["#3b82f6", "#ef4444"] }]
+          datasets: [{ label: "AI readiness score", data: [site1Score ?? null, site2Score ?? null], backgroundColor: ["#3b82f6", "#ef4444"] }]
         },
         options: { responsive: true, scales: { y: { beginAtZero: true, max: 100 } } }
       });
@@ -4093,9 +4136,9 @@ function saveLocalHistory(url, data) {
     history = history.filter(h => h.url.toLowerCase() !== url.toLowerCase());
     history.unshift({
       url,
-      score: data?.overallAIVisibilityScore ?? 0,
-      seoScore: data?.seoScore ?? 0,
-      aeoScore: data?.aeoScore ?? 0,
+      score: data?.overallAIVisibilityScore ?? null,
+      seoScore: data?.seoScore ?? null,
+      aeoScore: data?.aeoScore ?? null,
       timestamp: new Date().toISOString()
     });
     if (history.length > 20) history.pop();
@@ -4145,12 +4188,12 @@ function renderHistoryTable(records) {
     <div class="table-scroll-wrap">
       <table>
         <caption class="visually-hidden">Recent scan history</caption>
-        <thead><tr><th scope="col">Domain</th><th scope="col">AI Visibility Score</th><th scope="col">Scanned At</th><th scope="col">Action</th></tr></thead>
+        <thead><tr><th scope="col">Domain</th><th scope="col">AI readiness score</th><th scope="col">Scanned At</th><th scope="col">Action</th></tr></thead>
         <tbody>
           ${records.map(h => `
             <tr>
               <td>${escapeHtml(safeText(h.title || h.url))}</td>
-              <td><span class="badge ${getProgressColor(h.score) === '#10b981' ? 'badge-green' : 'badge-neutral'}">${safeText(h.score, '0')}%</span></td>
+              <td><span class="badge ${getProgressColor(h.score) === '#10b981' ? 'badge-green' : 'badge-neutral'}">${h.score == null ? escapeHtml(uiLabel('unavailable','Data unavailable')) : escapeHtml(h.score)+'/100'}</span></td>
               <td>${h.timestamp ? new Date(h.timestamp).toLocaleString() : 'Data unavailable'}</td>
               <td><button type="button" data-rescan-url="${escapeHtml(h.url)}" style="font-size:11px; padding:8px 14px;">Re-Audit</button></td>
             </tr>`).join('')}
@@ -4210,7 +4253,9 @@ async function downloadPDF() {
 // PHASE 13 — PAGE LOAD INITIALIZATION
 // =========================================================================
 syncThemeChoiceButtons();
+updateScanAuthUI();
 window.authReady = initAuthState();
+if (new URLSearchParams(location.search).get("signup") === "1") openAuthModal("register");
 </script>
 <script src="/features.js"></script>
 <script src="/free-workflows-language.js"></script>

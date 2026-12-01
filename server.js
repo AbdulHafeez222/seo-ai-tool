@@ -15,7 +15,7 @@ import { analyzePageEvidence } from "./lib/evidence.js";
 import { observeTrustEvidence } from "./lib/trust-evidence.js";
 import { analyzeContentEvidence, keywordEvidence, lexicalSignals, languageProfile, words, includesTerm } from "./lib/content-intelligence.js";
 import { installPremiumRoutes, installPremiumWebhook, effectivePremiumPlan } from "./lib/premium.js";
-import { pageActions, contextualizeAudit } from "./lib/page-actions.js";
+import { pageActions, contextualizeAudit, buildTopFixes } from "./lib/page-actions.js";
 import { installAccountRoutes, deletingAccountIds } from "./lib/accounts.js";
 import { createDatabaseLifecycle, databaseFailureCategory } from "./lib/database.js";
 import { createReportSnapshot, restoreReportSnapshot } from "./lib/report-storage.js";
@@ -618,6 +618,12 @@ app.use((req, res, next) => {
   next();
 });
 
+app.get("/welcome.html", (req, res) => res.redirect(301, "/welcome"));
+app.get("/welcome", (req, res) => res.sendFile(path.join(publicDir, "welcome.html")));
+app.use((req, res, next) => {
+  if (req.path === "/" || req.path === "/index.html") res.setHeader("X-Robots-Tag", "noindex, nofollow");
+  next();
+});
 app.use(express.static(publicDir, { maxAge: "1h", dotfiles: "deny" }));
 
 // =========================================================================
@@ -1730,6 +1736,7 @@ export async function sampleBrokenLinks(baseUrl, linkMap, sampleSize = 8) {
     unknown: resolved.filter(r => r.status === 0 || [401,403,405,429].includes(r.status) || r.status >= 500).length,
     checked: resolved.filter(r => r.status >= 200 && r.status < 400 || [404,410].includes(r.status)).length,
     broken: broken.length,
+    observations: resolved.map(r => ({url:r.url,status:r.status})),
     brokenUrls: broken.map(b => ({ url: b.url, status: b.status })),
     sampleRate: paths.length > 0 ? Math.round((resolved.length / Object.keys(linkMap).length) * 100) : 0
   };
@@ -1782,6 +1789,7 @@ export async function sampleBrokenExternalLinks($, baseUrl, sampleSize = 8) {
     unknown: resolved.filter(r => r.status === 0 || [401,403,405,429].includes(r.status) || r.status >= 500).length,
     checked: resolved.filter(r => r.status >= 200 && r.status < 400 || [404,410].includes(r.status)).length,
     broken: broken.length,
+    observations: resolved.map(r => ({url:r.url,status:r.status})),
     brokenUrls: broken.map(b => ({ url: b.url, status: b.status })),
     sampleRate: externalUrls.size > 0 ? Math.round((resolved.length / externalUrls.size) * 100) : 0,
     totalExternalLinks: externalUrls.size
@@ -1821,7 +1829,7 @@ export async function sampleBrokenAssets($, baseUrl, sampleSize = 6) {
   const results = (await Promise.allSettled(checks)).map(r => r.status === "fulfilled" ? r.value : { ok: false, status: 0, url: "unknown" });
   const broken = results.filter(r => [404,410].includes(r.status));
 
-  return { attempted: results.length, unknown: results.filter(r => !r.ok && ![404,410].includes(r.status)).length, checked: results.filter(r => r.ok || [404,410].includes(r.status)).length, broken: broken.length, brokenAssets: broken.map(b => ({ url: b.url, status: b.status })) };
+  return { observations: results.map(r => ({url:r.url,status:r.status})), attempted: results.length, unknown: results.filter(r => !r.ok && ![404,410].includes(r.status)).length, checked: results.filter(r => r.ok || [404,410].includes(r.status)).length, broken: broken.length, brokenAssets: broken.map(b => ({ url: b.url, status: b.status })) };
 }
 
 /**
@@ -2162,6 +2170,24 @@ export function generateTechnicalSeoMonitorReport(ctx) {
     { code: "robots", passed: robotsData?.available === true ? Boolean(robotsData.found) : null },
     { code: "sitemap", passed: sitemapData?.available === true ? Boolean(sitemapData.found) : null }
   ];
+  checks.push({code:"brokenAssets",passed:sampledLinks(brokenAssetData)});
+  for (const check of checks) {
+    check.method="technical-checks-v2";
+    check.available=check.passed!==null;
+    check.complete=true;
+    check.elements={page:check.passed};
+    const sample=check.code==="internalLinks"?brokenLinkData:check.code==="externalLinks"?brokenExternalLinkData:check.code==="brokenAssets"?brokenAssetData:null;
+    if (["internalLinks","externalLinks","brokenAssets"].includes(check.code)) {
+      check.available=Array.isArray(sample?.observations)&&sample.observations.some(r=>r.status>=200&&r.status<400||[404,410].includes(r.status));
+      check.complete=sample?.sampleRate===100&&!sample?.unknown;
+      check.elements=Object.fromEntries((sample?.observations||[]).map(r=>[r.url,[404,410].includes(r.status)?false:r.status>=200&&r.status<400?true:null]));
+    }
+    if (check.code==="mixedContent") {
+      check.elements=Object.fromEntries((mixedContent?.examples||[]).map(url=>[url,false]));
+      check.complete=mixedContent?.applicable===true&&mixedContent.mixedContentCount===(mixedContent.examples||[]).length;
+    }
+    check.evidence=check.code+": "+(check.passed===null?"unavailable":check.passed?"passed":"issue observed");
+  }
   const passedChecks = checks.filter(check => check.passed === true).length;
 
   // Estimated SEO Impact: a plain-language rollup derived directly from
@@ -4832,7 +4858,7 @@ export function compareTargetToCompetitor(targetData, competitorData) {
     buildComparison("E-E-A-T", targetData.eeatScore, competitorData.eeatScore),
     buildComparison("Authority", targetData.authorityScore, competitorData.authorityScore),
     buildComparison("Trust", targetData.trustScore, competitorData.trustScore),
-    buildComparison("AI Citation", targetData.citationScore, competitorData.citationScore)
+    buildComparison("AI readiness score — engine profile", targetData.citationScore, competitorData.citationScore)
   ];
 
   const targetLanguage = targetData.contentEvidence?.locale?.base || null;
@@ -4931,7 +4957,7 @@ const COMPARISON_DIMENSIONS = [
   { key: "eeat", label: "E-E-A-T Score", path: "eeatScore" },
   { key: "trust", label: "Trust Score", path: "trustScore" },
   { key: "authority", label: "Authority Score", path: "authorityScore" },
-  { key: "citation", label: "AI Citation Score", path: "citationScore" },
+  { key: "citation", label: "AI readiness score — engine profile", path: "citationScore" },
   { key: "coreWebVitals", label: "Core Web Vitals", path: "coreWebVitals.score" },
   { key: "schema", label: "Schema Coverage", path: "schemaCount" },
   { key: "entity", label: "Entity Coverage", path: "entityDetails.totalEntityCount" },
@@ -5359,7 +5385,7 @@ async function analyzeSingleUrlInternal(url, ownerContext = {}) {
       pageEvidence: analyzePageEvidence($, pageData, robotsData),
       contentEvidence: pageData.contentEvidence,
       trustEvidence: pageData.trustEvidence,
-      analysisVersion: "2026-11-20-page-actions-v3",
+      analysisVersion: "2026-12-01-issue-checks-v4",
       mixedContent,
       brokenAssets: brokenAssetData,
       securityHeaders,
@@ -5473,6 +5499,7 @@ async function analyzeSingleUrlInternal(url, ownerContext = {}) {
       autopilot: { tasks: measuredTasks }
     };
 
+    payload.topFixes = buildTopFixes(payload);
     scanCache.set(cacheKey, { timestamp: Date.now(), data: payload });
     enforceScanCacheLimit();
 

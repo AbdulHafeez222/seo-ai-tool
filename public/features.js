@@ -1,3 +1,7 @@
+function scoreDimensionLabel(d) {
+  const names={seo:'scoreSeo',geo:'scoreGeo',aeo:'scoreAeo',eeat:'scoreEeat',trust:'scoreTrust',authority:'scoreAuthority',citation:'scoreProfile'};
+  return names[d.key] ? (window.ReportLanguage?.t(names[d.key]) || d.label) : d.label;
+}
 /* Extend the existing vanilla interface and reuse its API/error/loading helpers. */
 let contentEvidenceLast = null;
 let pageEvidenceLast = null;
@@ -64,6 +68,7 @@ window.addEventListener('report-language-change',()=>{
   renderContentOptimizer(contentOptimizerLast);
   if(document.getElementById('authModalOverlay')?.classList.contains('open'))applyAuthModalMode(true);
   if(document.getElementById('profileModalOverlay')?.classList.contains('open'))openProfileModal();
+  if(lastScanData)renderExecutiveSummaryAndGauges(lastScanData);
   if(lastScanData?.localSEO)renderLocalSeo(lastScanData);
   if(lastScanData?.aeo)renderModelSimulations(lastScanData);
 });
@@ -87,7 +92,7 @@ async function compareMultiSite() {
       <p>${escapeHtml(data.scopeNote)}</p>
       <p>${escapeHtml(data.executiveSummary.winnerReason)}</p>
       <div class="table-scroll-wrap"><table><thead><tr><th>Metric</th>${data.labels.map(x => `<th>${escapeHtml(x)}</th>`).join('')}</tr></thead>
-      <tbody>${data.dimensions.map(d => `<tr><th>${escapeHtml(d.label)}</th>${d.values.map(v => `<td>${escapeHtml(v.display)}${v.rank ? ` (#${v.rank})` : ''}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+      <tbody>${data.dimensions.map(d => `<tr><th>${escapeHtml(scoreDimensionLabel(d))}</th>${d.values.map(v => `<td>${escapeHtml(v.display)}${v.rank ? ` (#${v.rank})` : ''}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
       <h4>Prioritized improvements</h4><ul>${data.executiveSummary.topActionsToBeatLeader.map(a => `<li>${escapeHtml(a.priority)}: ${escapeHtml(a.action)}</li>`).join('') || '<li>No measured deficit against the overall leader.</li>'}</ul>
       ${data.pairwiseGaps.map(g => `<details><summary>Observed differences versus ${escapeHtml(g.url)}</summary><p>${escapeHtml(g.contentComparison?.note || "Literal differences only; relevance requires review.")}</p>${['headingGaps','keywordGaps','entityGaps','schemaGaps'].map(k => `<p><strong>${escapeHtml(k)}</strong>: ${escapeHtml((g[k] || []).join(', ') || 'None observed')}</p>`).join('')}</details>`).join('')}
       ${data.executiveSummary.perSiteAnalysis.map(s => `<details><summary>${escapeHtml(s.label)}: strengths and weaknesses</summary><ul>${[...s.strengths, ...s.weaknesses].map(x => `<li>${escapeHtml(x)}</li>`).join('')}</ul></details>`).join('')}`;
@@ -95,7 +100,7 @@ async function compareMultiSite() {
     if (typeof Chart !== 'undefined') {
       if (comparisonChart) comparisonChart.destroy();
       comparisonChart = new Chart(canvas, { type: 'bar', data: { labels: data.labels,
-        datasets: data.dimensions.filter(d => ['seo','geo','aeo'].includes(d.key)).map((d,i) => ({ label: d.label, data: d.values.map(v => v.value), backgroundColor: ['#3b82f6','#8b5cf6','#10b981'][i] })) },
+        datasets: data.dimensions.filter(d => ['seo','geo','aeo'].includes(d.key)).map((d,i) => ({ label: scoreDimensionLabel(d), data: d.values.map(v => v.value), backgroundColor: ['#3b82f6','#8b5cf6','#10b981'][i] })) },
         options: { responsive: true, scales: { y: { beginAtZero: true, max: 100 } } } });
     }
   } catch (error) { showToast(error.message, 'error'); }
@@ -125,7 +130,7 @@ function renderContentOptimizer(optimizer) {
   if(!optimizer)return;
   document.getElementById('contentOptimizerResults').innerHTML = `
       <p>${escapeHtml(reportText('optimizerScope'))}</p><p>${escapeHtml(reportText('reportDetailsNote'))}</p>
-      <div class="grid-3">${Object.entries(optimizer.scores).map(([name,value]) => `<div class="metric-box"><div class="metric-value">${escapeHtml(value ?? reportText('unavailable'))}</div><div class="metric-label">${escapeHtml(reportText(name))}</div></div>`).join('')}</div>
+      <div class="grid-3">${Object.entries(optimizer.scores).map(([name,value]) => `<div class="metric-box"><div class="metric-value">${escapeHtml(value ?? reportText('unavailable'))}</div><div class="metric-label">${escapeHtml(reportText('scoreName')+' — '+reportText(name))}</div></div>`).join('')}</div>
       <h4>${escapeHtml(reportText('actions'))}</h4><ul>${optimizer.priorityRoadmap.map(r => `<li><strong>${escapeHtml(reportText(r.priority.toLowerCase()))}: ${escapeHtml(r.code ? reportText(r.code,r.params) : r.item)}</strong> — <bdi>${escapeHtml(r.evidence)}</bdi>${r.action ? `<p><bdi>${escapeHtml(r.action)}</bdi></p>` : ''}</li>`).join('') || `<li>${escapeHtml(reportText('none'))}</li>`}</ul>
       ${Object.entries(optimizer.suggestions).filter(([,v]) => v.length).map(([name,values]) => `<details><summary>${escapeHtml(name)}</summary><ul>${values.map(v => `<li>${escapeHtml(v)}</li>`).join('')}</ul></details>`).join('')}`;
 }

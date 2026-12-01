@@ -33,8 +33,8 @@ test('technical checks do not count unavailable link, robots, sitemap or asset s
     robotsData: { available: false }, sitemapData: { available: false }, redirectCount: 0, redirectChain: [],
     mixedContent: { applicable: true, mixedContentCount: 0 }, brokenLinkData: { checked: 0, unknown: 1 },
     brokenExternalLinkData: { checked: 0 }, httpStatus: 200 });
-  assert.equal(result.totalChecks, 11);
-  assert.equal(result.unknownChecks, 4);
+  assert.equal(result.totalChecks, 12);
+  assert.equal(result.unknownChecks, 5);
   assert.equal(result.passedChecks, 7);
   assert.equal(result.issues.length, 0);
   const score = appModule.calculateTechnicalSeoScore({ pageData, headers: {}, robotsData: { available: false },

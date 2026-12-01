@@ -102,10 +102,10 @@ test('changing project domains retains imports but withholds opportunities from 
 
 const report = (id, payload, scanDate = '2026-02-01') => ({ _id: id, projectId: 'same-project', scanDate,
   ...createReportSnapshot({ success: true, resolvedUrl: 'https://example.com/Page', analysisVersion: 'v1',
-    contentEvidence: { findings: [] }, ...payload }) });
+    contentEvidence: { findings: [], checks: { missingH1: {method:'fixture-v1',available:true,complete:true,elements:{page:true}} } }, ...payload }) });
 test('saved-report comparison preserves zero and unknown scores and reports actual evidence changes', () => {
   const finding = { code: 'missingH1', params: { topic: 'Guide' }, evidence: { observed: 'No H1' } };
-  const before = report('before', { seoScore: 0, geoScore: null, title: 'Old title', contentEvidence: { findings: [finding] } }, '2026-01-01');
+  const before = report('before', { seoScore: 0, geoScore: null, title: 'Old title', contentEvidence: { findings: [finding], checks: { missingH1: {method:'fixture-v1',available:true,complete:true,elements:{page:false}} } } }, '2026-01-01');
   const after = report('after', { seoScore: 40, geoScore: 60, title: 'New title', observedAt: '2026-02-01T00:00:00Z' });
   const result = compareSavedReports(before, after);
   assert.equal(result.scores.find(item => item.key === 'seoScore').delta, 40);
